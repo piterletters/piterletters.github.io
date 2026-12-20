@@ -947,7 +947,9 @@ header .wrap{max-width:1200px}
 @media(max-width:560px){
  #geoTypes{gap:5px}.geoHead h1{font-size:1.6rem}.geoHead p{max-width:100%;line-height:1.55}.geoHead{padding:14px}.geoTools i{display:none}.geoTools #geoTabs{width:100%;justify-content:space-between}
  #world #geoTabs .rChip,#world #geoTypes .rChip{font-size:.81rem;min-height:36px;padding:6px 8px;gap:4px}#world #geoTabs .rChip{flex:1 1 auto;justify-content:center;white-space:nowrap}
- #geoTypes{display:flex;flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px;scrollbar-width:thin}#world #geoTypes .rChip{flex:none}
+ #geoTypes{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px 4px}
+ #world #geoTypes .rChip{grid-column:span 2;justify-content:center;padding:6px 1px;white-space:nowrap;font-size:clamp(.74rem,3.68vw,.88rem)}
+ #world #geoTypes .rChip:nth-last-child(-n+2){grid-column:span 3}
  #geoFocus .speech{padding:13px}#world .geoActions button{padding:9px 12px}
 }
 @media(max-width:365px){#world #geoTabs .rChip{font-size:.76rem;padding:6px 4px}.geoHead .geoOver{letter-spacing:0}.geoHead p{font-size:.78rem}.geoHead{padding:12px}#geoTally strong{font-size:1.2rem}}
@@ -2000,9 +2002,10 @@ function speech(r,z,name='',tag='游戏摘句'){
  return `<div class="speech">${name?'<small>'+esc(name)+'</small>':''}<div class="utter">${sound(r)}<b lang="ru">${esc(r)}</b>${mark(r,z,tag)}</div>${translate(z)}</div>`
 }
 function refresh(){all('#world [data-do^="keep:"]').forEach(b=>{const l=saveIndex[+b.dataset.do.split(':')[1]];if(l)b.innerHTML=has(l)?icon('check'):icon('mark')})}
-function shut(){if(modeNow==='map')leaveMap();stop();clearTimeout(clock);clearTimeout(wave);lock=false;root.hidden=true;top()}
+function shut(){updateSectionUrl('');if(modeNow==='map')leaveMap();stop();clearTimeout(clock);clearTimeout(wave);lock=false;root.hidden=true;top()}
 function classView(){shut();CH.goHome(true);top()}
 function start(m,scroll=true){
+ updateSectionUrl(m);
  if(modeNow==='map')leaveMap();
  $('#returnChapter').hidden=true;
  if(root.hidden){CH.leave();for(const k of ['#hub','#lesson','#snow'])$(k).hidden=true}
@@ -3201,7 +3204,23 @@ if(!Number.isInteger(db.airLast)||db.airLast<0||!radioItems[db.airLast])db.airLa
 for(const key of ['airPins','cityPins','cityBeen'])if(!Array.isArray(db[key]))db[key]=[];
 if(!db.cityNotes||typeof db.cityNotes!=='object'||Array.isArray(db.cityNotes))db.cityNotes={};
 if(!Number.isInteger(db.focusLesson)||db.focusLesson<0||db.focusLesson>71)db.focusLesson=0;
-saveHouse();lobby()
+saveHouse();
+ function updateSectionUrl(section) {
+  const loc=window.location;
+  if(!loc||loc.protocol!=='https:'||!window.history?.replaceState)return;
+  const next=section==='radio'||section==='map'?'#'+section:'';
+  if(loc.hash===next||!next&&loc.hash!=='#map'&&loc.hash!=='#radio')return;
+  try{window.history.replaceState(window.history.state,'',loc.pathname+loc.search+next)}catch{}
+ }
+ function openPublicSection(){
+  if(window.location?.hash==='#map')cityMap();
+  else if(window.location?.hash==='#radio')waves();
+  else lobby()
+ }
+ window.addEventListener('hashchange',openPublicSection);
+ if(window.location?.hash==='#map'&&document.readyState==='loading'){
+   window.addEventListener('DOMContentLoaded',openPublicSection,{once:true});
+ }else openPublicSection()
 })();
 
 

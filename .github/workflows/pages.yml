@@ -1,0 +1,62 @@
+name: Publish Piter Letters
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'media-*.zip', 'lessons/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare the site and verify each media file
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, re, shutil, zipfile
+          root = pathlib.Path('public')
+          (root / 'media').mkdir(parents=True)
+          index = pathlib.Path('index.html')
+          shutil.copyfile(index, root / index)
+          if pathlib.Path('lessons').is_dir():
+              shutil.copytree('lessons', root / 'lessons')
+          files = set()
+          pattern = r'media/[a-f0-9]{18}\.(?:png|jpg|mp3|mp4|webm)'
+          for bundle in sorted(pathlib.Path('.').glob('media-*.zip')):
+              with zipfile.ZipFile(bundle) as pack:
+                  for info in pack.infolist():
+                      path = info.filename
+                      if not re.fullmatch(pattern,path) or path in files or info.file_size > 4000000:
+                          raise ValueError(path)
+                      data = pack.read(info)
+                      if hashlib.sha256(data).hexdigest()[:18] != pathlib.Path(path).stem:
+                          raise ValueError(path)
+                      (root / path).write_bytes(data)
+                      files.add(path)
+          missing = set(re.findall(pattern,index.read_text())) - files
+          if missing or len(files) < 1213:
+              raise ValueError(f'Invalid media set: {len(files)} files, {len(missing)} missing')
+          print(f'Checked {len(files)} files')
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@v4
